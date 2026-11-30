@@ -31,6 +31,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.item.ItemUtil;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 
 public class ItemStackUtils {
@@ -63,12 +64,17 @@ public class ItemStackUtils {
      * Titanium's {@code InventoryComponent.isValid} applies the slot input filter to every insert, and the
      * outputs use {@code setInputFilter(false)} to keep neighbours from inserting, so a plain
      * {@code ItemUtil.insertItemReturnRemaining(output, ...)} always fails. The filter is lifted for this call only.
+     * <p>
+     * It runs nested in the transaction already open on this thread, if any: machines call it from slot validators
+     * (the dissolution chamber's input filter checks that its output has room), so a neighbour's insert (an AE2 pattern
+     * provider, a pipe) reaches it inside that neighbour's transaction, where opening a root transaction throws
+     * "A root transaction ... is already active" and crashes the server.
      */
     public static ItemStack insertInternal(InventoryComponent<?> inventory, ItemStack stack, boolean simulate) {
         var filter = inventory.getInsertPredicate();
         inventory.setInputFilter((s, slot) -> true);
         try {
-            return ItemUtil.insertItemReturnRemaining(inventory, stack, simulate, null);
+            return ItemUtil.insertItemReturnRemaining(inventory, stack, simulate, Transaction.getCurrentOpenedTransaction());
         } finally {
             inventory.setInputFilter(filter);
         }
