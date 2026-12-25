@@ -31,7 +31,6 @@ import com.buuz135.industrial.proxy.block.filter.RegulatorFilter;
 import com.buuz135.industrial.proxy.client.render.TransporterTESR;
 import com.buuz135.industrial.utils.IndustrialTags;
 import com.buuz135.industrial.utils.Reference;
-import com.buuz135.industrial.utils.TransferUtils;
 import com.google.common.collect.Sets;
 import com.hrznstudio.titanium.recipe.generator.TitaniumShapedRecipeBuilder;
 import com.hrznstudio.titanium.util.ItemStackSerialization;
@@ -55,7 +54,9 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.transfer.RangedResourceHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.jetbrains.annotations.NotNull;
@@ -109,46 +110,27 @@ public class TransporterItemType extends FilteredTransporterType<ItemStack, Reso
                 var destination = getLevel().getCapability(Capabilities.Item.BLOCK, getPos().relative(direction), direction.getOpposite());
                 if (destination == null) continue;
 
-                if (extractSlot >= origin.size()
-                    || ItemUtil.getStack(origin, extractSlot).isEmpty()
-                    || !this.getFilter().canExtract(ItemUtil.getStack(origin, extractSlot), origin)
-                    || !itemTransporter.getFilter().canInsert(ItemUtil.getStack(origin, extractSlot), destination)
-                ) findSlot(origin, destination, itemTransporter);
+                if (origin.size() == 0) continue;
+                findSlot(origin, destination, itemTransporter);
+                ItemResource resource = origin.getResource(extractSlot);
+                if (resource.isEmpty()) continue;
 
-                if (extractSlot >= origin.size()) return;
-
-                if (ItemUtil.getStack(origin, extractSlot).isEmpty()) {
-                    container.requestSync();
-                    continue;
-                }
-
-                int amount = (int) Math.ceil(1 * getEfficiency());
-                ItemStack extracted = TransferUtils.extractItem(origin, extractSlot, amount, true);
-                int simulatedAmount = Math.min(
-                    this.getFilter().getExtractAmount(extracted, origin),
-                    itemTransporter.getFilter().getInsertAmount(extracted, destination)
+                ItemStack available = ItemUtil.getStack(origin, extractSlot);
+                int permitted = Math.min(
+                    this.getFilter().getExtractAmount(available, origin),
+                    itemTransporter.getFilter().getInsertAmount(available, destination)
                 );
+                if (permitted <= 0) continue;
 
-                // Here to avoid situations like this:
-                // Extract filter - 20
-                // Insert Filter - 100
-                // Extract Chest - 128
-
-                // Max 0 <> 128 - 20 -> 108 -> Extracted Items possible
-                // Max 0 <> 100 - 0 -> 100 -> Possible Inserted Items
-                // Min 108 <> 100 -> 100 -> From the above, simulated insertion is 100, but I can transfer 63 only!
-                simulatedAmount = Math.min(amount, simulatedAmount);
-
-                if (!extracted.isEmpty() && simulatedAmount > 0) {
-                    ItemStack returned = ItemUtil.insertItemReturnRemaining(destination, extracted, true, null);
-                    if (returned.isEmpty() || amount - returned.getCount() > 0) {
-                        extracted = TransferUtils.extractItem(origin, extractSlot, returned.isEmpty() ? simulatedAmount : simulatedAmount - returned.getCount(), false);
-                        ItemUtil.insertItemReturnRemaining(destination, extracted, false, null);
-                        itemTransporter.addTransferedStack(getSide(), extracted);
-                    } else {
-                        this.extractSlot++;
-                        if (this.extractSlot >= origin.size()) this.extractSlot = 0;
-                    }
+                // One transaction: what the destination does not take stays in the origin
+                int moved = ResourceHandlerUtil.move(
+                    RangedResourceHandler.ofSingleIndex(origin, extractSlot), destination, resource::equals,
+                    Math.min((int) Math.ceil(getEfficiency()), permitted), null
+                );
+                if (moved > 0) {
+                    itemTransporter.addTransferedStack(getSide(), resource.toStack(moved));
+                } else {
+                    this.extractSlot = (this.extractSlot + 1) % origin.size();
                 }
 
                 container.requestSync();
