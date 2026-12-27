@@ -93,7 +93,7 @@ public class InfinityLauncherProjectileEntity extends AbstractArrow {
 
                 }
             }
-            this.onClientRemoval();
+            this.discard();
         }
     }
 
@@ -190,7 +190,7 @@ public class InfinityLauncherProjectileEntity extends AbstractArrow {
                 }
                 this.playSound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, 1.0F, 1.2F / (this.random.nextFloat() * 0.2F + 0.9F));
                 if (this.getPierceLevel() <= 0) {
-                    this.onClientRemoval();
+                    this.discard();
                 }
             } else {
                 entity.setRemainingFireTicks(k);
@@ -202,7 +202,7 @@ public class InfinityLauncherProjectileEntity extends AbstractArrow {
                         this.spawnAtLocation(serverLevel, this.getPickupItem(), 0.1F);
                     }
 
-                    this.onClientRemoval();
+                    this.discard();
                 }
             }
         }
@@ -219,7 +219,7 @@ public class InfinityLauncherProjectileEntity extends AbstractArrow {
 
                 }
             }
-            this.onClientRemoval();
+            this.discard();
         }
     }
 
