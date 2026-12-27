@@ -98,7 +98,7 @@ public class InfinityTridentEntity extends AbstractArrow {
                 if (this.level() instanceof ServerLevel serverLevel && this.pickup == AbstractArrow.Pickup.ALLOWED) {
                     this.spawnAtLocation(serverLevel, this.getPickupItem(), 0.1F);
                 }
-                this.onClientRemoval();
+                this.discard();
             } else if (loyaltyLevel > 0) {
                 this.setNoPhysics(true);
                 Vec3 vector3d = new Vec3(entity.getX() - this.getX(), entity.getEyeY() - this.getY(), entity.getZ() - this.getZ());
