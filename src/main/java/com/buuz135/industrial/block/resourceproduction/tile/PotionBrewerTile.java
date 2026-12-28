@@ -22,6 +22,7 @@
 
 package com.buuz135.industrial.block.resourceproduction.tile;
 
+import com.buuz135.industrial.api.IMachineSettings;
 import com.buuz135.industrial.utils.ItemStackUtils;
 import com.hrznstudio.titanium.util.ItemStackSerialization;
 import net.neoforged.neoforge.transfer.item.ItemUtil;
@@ -257,15 +258,19 @@ public class PotionBrewerTile extends IndustrialProcessingTile<PotionBrewerTile>
 
     @Override
     public void loadSettings(Player player, CompoundTag tag) {
-        if (tag.contains("BR_locked")) {
+        // A bio reactor uses the same names for its lock and filter, with more slots
+        boolean fits = IMachineSettings.fits(tag.getCompoundOrEmpty("BR_filter"), brewingItems.getFilter().length);
+        if (fits && tag.contains("BR_locked")) {
             brewingItems.setLocked(tag.getBooleanOr("BR_locked", false));
         }
-        if (tag.contains("BR_filter")) {
+        if (fits && tag.contains("BR_filter")) {
             for (String psFilter : tag.getCompoundOrEmpty("BR_filter").keySet()) {
                 brewingItems.getFilter()[Integer.parseInt(psFilter)] = ItemStackSerialization.load(this.level.registryAccess(), tag.getCompoundOrEmpty("BR_filter").getCompoundOrEmpty(psFilter));
             }
         }
-        this.filter.deserializeNBT(this.level.registryAccess(), tag.getCompoundOrEmpty("PB_OutputFilter"));
+        if (tag.contains("PB_OutputFilter")) {
+            this.filter.deserializeNBT(this.level.registryAccess(), tag.getCompoundOrEmpty("PB_OutputFilter"));
+        }
         super.loadSettings(player, tag);
     }
 

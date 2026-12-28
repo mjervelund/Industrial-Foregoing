@@ -191,7 +191,8 @@ public abstract class IndustrialMachineTile<T extends IndustrialMachineTile<T>> 
         if (tag.contains(redstoneMode)) {
             NBTManager.getInstance().readTileEntity(this, this.level.registryAccess(), tag.getCompoundOrEmpty(redstoneMode));
         }
-        if (tag.contains(sidenessInventory)) {
+        // The settings may come from another machine: one with tanks or filters where this one has none
+        if (tag.contains(sidenessInventory) && this.getMultiInventoryComponent() != null) {
             for (InventoryComponent<T> inventoryHandler : this.getMultiInventoryComponent().getInventoryHandlers()) {
                 if (inventoryHandler instanceof SidedInventoryComponent<T> sided) {
                     if (tag.getCompoundOrEmpty(sidenessInventory).contains(sided.getName())) {
@@ -203,7 +204,7 @@ public abstract class IndustrialMachineTile<T extends IndustrialMachineTile<T>> 
                 }
             }
         }
-        if (tag.contains(sidenessTank)) {
+        if (tag.contains(sidenessTank) && this.getMultiTankComponent() != null) {
             for (FluidTankComponent<T> fluidTankComponent : this.getMultiTankComponent().getTanks()) {
                 if (fluidTankComponent instanceof SidedFluidTankComponent<T> sided) {
                     if (tag.getCompoundOrEmpty(sidenessTank).contains(sided.getName())) {
@@ -215,9 +216,9 @@ public abstract class IndustrialMachineTile<T extends IndustrialMachineTile<T>> 
                 }
             }
         }
-        if (tag.contains(filter)) {
+        if (tag.contains(filter) && this.getMultiFilterComponent() != null) {
             for (IFilter iFilter : this.getMultiFilterComponent().getFilters()) {
-                if (tag.getCompoundOrEmpty(filter).contains(iFilter.getName())) {
+                if (IMachineSettings.fits(tag.getCompoundOrEmpty(filter).getCompoundOrEmpty(iFilter.getName()), iFilter)) {
                     iFilter.deserializeNBT(this.level.registryAccess(), tag.getCompoundOrEmpty(filter).getCompoundOrEmpty(iFilter.getName()));
                 }
             }
