@@ -1,5 +1,6 @@
 package com.buuz135.industrial.api;
 
+import com.hrznstudio.titanium.api.filter.IFilter;
 import com.hrznstudio.titanium.component.inventory.InventoryComponent;
 import com.hrznstudio.titanium.util.ItemStackSerialization;
 import net.minecraft.core.RegistryAccess;
@@ -29,6 +30,24 @@ public interface IMachineSettings {
             stacks.add(ItemStackSerialization.load(registryAccess, tag.getCompoundOrEmpty(allKey)));
         }
         return stacks;
+    }
+
+    /**
+     * If this is a saved filter without more slots than the given one. Several machines name their filter "filter", with
+     * another number of slots.
+     */
+    static boolean fits(CompoundTag saved, IFilter<?> filter) {
+        return saved.contains("Type") && fits(saved.getCompoundOrEmpty("Filter"), filter.getFilterSlots().length);
+    }
+
+    /**
+     * If every slot number in the tag is one of that many slots.
+     */
+    static boolean fits(CompoundTag slots, int size) {
+        for (String slot : slots.keySet()) {
+            if (Integer.parseInt(slot) >= size) return false;
+        }
+        return true;
     }
 
     void loadSettings(Player player, CompoundTag tag);
