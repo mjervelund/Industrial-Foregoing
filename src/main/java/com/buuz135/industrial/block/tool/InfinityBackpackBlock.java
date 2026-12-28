@@ -122,6 +122,12 @@ public class InfinityBackpackBlock extends RotatableBlock<InfinityBackpackTile> 
         return stacks;
     }
 
+    /** Comes back whatever it is broken with: what is in it is lost with the item. */
+    @Override
+    public boolean canHarvestBlock(BlockState state, BlockGetter level, BlockPos pos, Player player) {
+        return true;
+    }
+
     @Override
     public LootTable.Builder getLootTable(@Nonnull BasicBlockLootTables blockLootTables) {
         return blockLootTables.droppingNothing();
