@@ -539,7 +539,6 @@ public class ItemInfinityBackpack extends ItemInfinity {
             });
         }
         factory.add(() -> new AssetScreenAddon(AssetTypes.AUGMENT_BACKGROUND_LEFT_TALL, -27, 10, true));
-        factory.add(() -> new AssetScreenAddon(AssetTypes.AUGMENT_BACKGROUND, 175, 10, true));
         int x = 181;
         int y = 19;
         factory.add(() -> new StateButtonAddon(new ButtonComponent(x, 16 + y * 0, 14, 14).setId(10), new StateButtonInfo(0, AssetTypes.BUTTON_SIDENESS_ENABLED, ChatFormatting.GREEN + Component.translatable("tooltip.industrialforegoing.backpack.magnet_enabled").getString(), ChatFormatting.DARK_GRAY + Component.translatable("tooltip.industrialforegoing.backpack.needs_biofuel").getString()), new StateButtonInfo(1, AssetTypes.BUTTON_SIDENESS_DISABLED, ChatFormatting.RED + Component.translatable("tooltip.industrialforegoing.backpack.magnet_disabled").getString())) {
@@ -584,6 +583,8 @@ public class ItemInfinityBackpack extends ItemInfinity {
                 }
             });
         }
+        // After the buttons on it: a click goes to the first addon under the mouse. As a background it is drawn first all the same.
+        factory.add(() -> new AssetScreenAddon(AssetTypes.AUGMENT_BACKGROUND, 175, 10, true));
         return factory;
     }
 

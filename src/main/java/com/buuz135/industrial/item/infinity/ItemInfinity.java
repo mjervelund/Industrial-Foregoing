@@ -23,6 +23,7 @@ package com.buuz135.industrial.item.infinity;
 
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
+import com.buuz135.industrial.container.InfinityItemContainer;
 import com.buuz135.industrial.IndustrialForegoing;
 import com.buuz135.industrial.item.IFCustomItem;
 import com.buuz135.industrial.module.ModuleCore;
@@ -41,7 +42,6 @@ import com.hrznstudio.titanium.client.screen.addon.TextScreenAddon;
 import com.hrznstudio.titanium.component.button.ArrowButtonComponent;
 import com.hrznstudio.titanium.component.button.ButtonComponent;
 import com.hrznstudio.titanium.component.fluid.FluidTankComponent;
-import com.hrznstudio.titanium.container.BasicAddonContainer;
 import com.hrznstudio.titanium.itemstack.ItemStackHarnessRegistry;
 import com.hrznstudio.titanium.network.IButtonHandler;
 import com.hrznstudio.titanium.network.locator.ILocatable;
@@ -324,7 +324,7 @@ public class ItemInfinity extends IFCustomItem implements MenuProvider, IButtonH
     }
 
     private static AbstractContainerMenu createMenu(int menu, Player playerEntity, InteractionHand hand) {
-        return new BasicAddonContainer(ItemStackHarnessRegistry.createItemStackHarness(playerEntity.getItemInHand(hand)), new HeldStackLocatorInstance(hand == InteractionHand.MAIN_HAND), new ContainerLevelAccess() {
+        return new InfinityItemContainer(ItemStackHarnessRegistry.createItemStackHarness(playerEntity.getItemInHand(hand)), new HeldStackLocatorInstance(hand == InteractionHand.MAIN_HAND), new ContainerLevelAccess() {
             @Override
             public <T> Optional<T> evaluate(BiFunction<Level, BlockPos, T> p_221484_1_) {
                 return Optional.empty();
