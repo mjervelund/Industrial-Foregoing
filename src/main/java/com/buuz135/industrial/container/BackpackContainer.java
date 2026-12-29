@@ -25,7 +25,6 @@ package com.buuz135.industrial.container;
 import com.buuz135.industrial.item.infinity.item.ItemInfinityBackpack;
 import com.buuz135.industrial.utils.IFAttachments;
 import com.buuz135.industrial.worlddata.BackpackDataManager;
-import com.hrznstudio.titanium.container.BasicAddonContainer;
 import com.hrznstudio.titanium.container.impl.DisableableSlot;
 import com.hrznstudio.titanium.network.locator.PlayerInventoryFinder;
 import com.hrznstudio.titanium.network.locator.instance.InventoryStackLocatorInstance;
@@ -37,7 +36,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-public class BackpackContainer extends BasicAddonContainer {
+public class BackpackContainer extends InfinityItemContainer {
 
     private final String id;
     private final PlayerInventoryFinder.Target target;
@@ -69,13 +68,13 @@ public class BackpackContainer extends BasicAddonContainer {
     }
 
     @Override
-    public void clicked(int slotId, int dragType, ContainerInput clickTypeIn, Player player) {
+    protected boolean mayClick(int dragType, ContainerInput clickTypeIn, Player player) {
         // A number key or the off hand key takes the item out of that slot without asking the slot: the open backpack stays where it is
         if (clickTypeIn == ContainerInput.SWAP && dragType >= 0 && dragType < player.getInventory().getContainerSize()) {
             ItemStack backpack = getBackpack(player);
-            if (!backpack.isEmpty() && player.getInventory().getItem(dragType) == backpack) return;
+            if (!backpack.isEmpty() && player.getInventory().getItem(dragType) == backpack) return false;
         }
-        super.clicked(slotId, dragType, clickTypeIn, player);
+        return true;
     }
 
     @Override
