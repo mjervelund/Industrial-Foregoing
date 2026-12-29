@@ -49,7 +49,6 @@ import com.hrznstudio.titanium.event.handler.EventManager;
 import com.hrznstudio.titanium.itemstack.ItemStackHarnessRegistry;
 import com.hrznstudio.titanium.network.locator.LocatorFactory;
 import com.hrznstudio.titanium.network.locator.PlayerInventoryFinder;
-import com.hrznstudio.titanium.network.locator.instance.HeldStackLocatorInstance;
 import com.hrznstudio.titanium.network.locator.instance.InventoryStackLocatorInstance;
 import com.hrznstudio.titanium.recipe.generator.TitaniumShapedRecipeBuilder;
 import net.minecraft.ChatFormatting;
@@ -69,6 +68,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -114,6 +114,10 @@ public class ItemInfinityBackpack extends ItemInfinity {
 
     public static int POWER_CONSUMPTION = 0;
     public static int FUEL_CONSUMPTION = 1;
+    /**
+     * The off hand in {@link Player#getSlot(int)}, which the main inventory finder reads
+     */
+    public static final int OFF_HAND_SLOT = 99;
 
 
     public ItemInfinityBackpack() {
@@ -242,20 +246,37 @@ public class ItemInfinityBackpack extends ItemInfinity {
 
     }
 
+    /**
+     * Opens the backpack in that slot. The client is told the same slot the menu on the server is made for: a click that names another one is refused.
+     */
+    public static void open(ServerPlayer player, String finderName, int slot) {
+        PlayerInventoryFinder.get(finderName).ifPresent(finder -> {
+            PlayerInventoryFinder.Target target = new PlayerInventoryFinder.Target(finderName, finder, slot);
+            ItemStack stack = finder.getStackGetter().apply(player, slot);
+            if (!(stack.getItem() instanceof ItemInfinityBackpack backpack)) return;
+            String id = getOrCreateId(player.level(), stack);
+            IndustrialForegoing.NETWORK.sendTo(new BackpackOpenedMessage(slot, finderName), player);
+            sync(player.level(), id, player);
+            player.openMenu(new SimpleMenuProvider((menu, inventory, opener) -> createMenu(menu, inventory, target), backpack.getDisplayName()), buffer ->
+                    LocatorFactory.writePacketBuffer(buffer, new InventoryStackLocatorInstance(finderName, slot)));
+        });
+    }
+
+    private static String getOrCreateId(Level level, ItemStack stack) {
+        BackpackDataManager manager = BackpackDataManager.getData(level);
+        String id = stack.get(IFAttachments.INFINITY_BACKPACK_ID);
+        if (id == null) {
+            id = UUID.randomUUID().toString();
+            stack.set(IFAttachments.INFINITY_BACKPACK_ID, id);
+        }
+        manager.createIfMissing(id);
+        return id;
+    }
+
     @Override
     public InteractionResult use(Level worldIn, Player player, InteractionHand handIn) {
-        ItemStack stack = player.getItemInHand(handIn);
         if (player instanceof ServerPlayer serverPlayer) {
-            if (!stack.has(IFAttachments.INFINITY_BACKPACK_ID)) {
-                UUID id = UUID.randomUUID();
-                BackpackDataManager.getData(worldIn).createBackPack(id);
-                stack.set(IFAttachments.INFINITY_BACKPACK_ID, id.toString());
-            }
-            String id = stack.get(IFAttachments.INFINITY_BACKPACK_ID);
-            IndustrialForegoing.NETWORK.sendTo(new BackpackOpenedMessage(player.getInventory().getSelectedSlot(), PlayerInventoryFinder.MAIN), serverPlayer);
-            sync(worldIn, id, serverPlayer);
-            serverPlayer.openMenu(this, buffer ->
-                    LocatorFactory.writePacketBuffer(buffer, new HeldStackLocatorInstance(handIn == InteractionHand.MAIN_HAND)));
+            open(serverPlayer, PlayerInventoryFinder.MAIN, handIn == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : OFF_HAND_SLOT);
             return InteractionResult.SUCCESS.heldItemTransformedTo(player.getItemInHand(handIn));
         }
         if (IndustrialForegoing.CAT_EARS.getPlayers().contains(player.getUUID())) {
@@ -348,19 +369,25 @@ public class ItemInfinityBackpack extends ItemInfinity {
 
     public void handleButtonMessage(int id, Player playerEntity, CompoundTag compound, ItemStack stack) {
         if (id == 4 && playerEntity instanceof ServerPlayer) {
-            String backpackId = compound.getStringOr("Id", "");
             ItemStack cursor = playerEntity.containerMenu.getCarried();
             boolean shift = compound.getBooleanOr("Shift", false);
             boolean ctrl = compound.getBooleanOr("Ctrl", false);
             int button = compound.getIntOr("Button", 0);
-            int slot = compound.getIntOr("Slot", 0);
-            BackpackDataManager dataManager = BackpackDataManager.getData(playerEntity.level());
-            BackpackDataManager.BackpackItemHandler handler = dataManager.getBackpack(backpackId);
+            int slot = compound.getIntOr("Slot", -1);
+            // Everything in the compound is what the client says: only the backpack of the open menu is touched
+            String backpackId = stack.get(IFAttachments.INFINITY_BACKPACK_ID);
+            BackpackDataManager.BackpackItemHandler handler = backpackId == null ? null : BackpackDataManager.getData(playerEntity.level()).getBackpack(backpackId);
+            if (handler == null || slot < 0 || slot >= handler.getSlots() || playerEntity.isSpectator()) return;
+            if (!backpackId.equals(compound.getStringOr("Id", "")) || backpackId.equals(cursor.get(IFAttachments.INFINITY_BACKPACK_ID))) {
+                // Another backpack than the client shows, or the backpack into itself, where nobody could get it out again
+                sync(playerEntity.level(), backpackId, (ServerPlayer) playerEntity);
+                return;
+            }
             ItemStack result = ItemStack.EMPTY;
             boolean hasCursorChanged = false;
             if (button == 2) {//MIDDLE
                 ItemStack simulated = handler.extractItem(slot, 1, true);
-                if (!simulated.isEmpty() && (cursor.isEmpty() || ItemStack.isSameItemSameComponents(simulated, cursor))) {
+                if (!simulated.isEmpty() && (cursor.isEmpty() || ItemStack.isSameItemSameComponents(simulated, cursor) && cursor.getCount() < cursor.getMaxStackSize())) {
                     result = handler.extractItem(slot, 1, false);
                     result.setCount(cursor.getCount() + 1);
                     hasCursorChanged = true;
@@ -425,12 +452,12 @@ public class ItemInfinityBackpack extends ItemInfinity {
 
     @Override
     public void handleButtonMessage(int id, Player playerEntity, CompoundTag compound) {
-        findFirstBackpack(playerEntity).ifPresent(target -> {
-            ItemStack stack = target.getFinder().getStackGetter().apply(playerEntity, target.getSlot());
+        if (playerEntity.containerMenu instanceof BackpackContainer container) {
+            ItemStack stack = container.getBackpack(playerEntity);
             if (!stack.isEmpty()) {
                 this.handleButtonMessage(id, playerEntity, compound, stack);
             }
-        });
+        }
     }
 
     @Override
@@ -485,24 +512,19 @@ public class ItemInfinityBackpack extends ItemInfinity {
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int menu, Inventory p_createMenu_2_, Player playerEntity) {
-        return findFirstBackpack(playerEntity).map(target -> {
-            ItemStack stack = target.getFinder().getStackGetter().apply(playerEntity, target.getSlot());
-            if (!stack.isEmpty()) {
-                if (!stack.has(IFAttachments.INFINITY_BACKPACK_ID)) {
-                    var id = UUID.randomUUID();
-                    BackpackDataManager.getData(playerEntity.level()).createBackPack(id);
-                    stack.set(IFAttachments.INFINITY_BACKPACK_ID, id.toString());
-                }
-                String id = stack.get(IFAttachments.INFINITY_BACKPACK_ID);
-                return new BackpackContainer(ItemStackHarnessRegistry.getHarnessCreators().get(ModuleTool.INFINITY_BACKPACK).apply(stack), new InventoryStackLocatorInstance(target.getName(), target.getSlot()), new ContainerLevelAccess() {
-                    @Override
-                    public <T> Optional<T> evaluate(BiFunction<Level, BlockPos, T> p_221484_1_) {
-                        return Optional.empty();
-                    }
-                }, playerEntity.getInventory(), menu, id);
+        return findFirstBackpack(playerEntity).map(target -> createMenu(menu, p_createMenu_2_, target)).orElse(null);
+    }
+
+    @Nullable
+    private static AbstractContainerMenu createMenu(int menu, Inventory inventory, PlayerInventoryFinder.Target target) {
+        ItemStack stack = target.getFinder().getStackGetter().apply(inventory.player, target.getSlot());
+        if (!(stack.getItem() instanceof ItemInfinityBackpack)) return null;
+        return new BackpackContainer(ItemStackHarnessRegistry.getHarnessCreators().get(ModuleTool.INFINITY_BACKPACK).apply(stack), target, new ContainerLevelAccess() {
+            @Override
+            public <T> Optional<T> evaluate(BiFunction<Level, BlockPos, T> p_221484_1_) {
+                return Optional.empty();
             }
-            return null;
-        }).orElse(null);
+        }, inventory, menu, getOrCreateId(inventory.player.level(), stack));
     }
 
     @OnlyIn(Dist.CLIENT)
