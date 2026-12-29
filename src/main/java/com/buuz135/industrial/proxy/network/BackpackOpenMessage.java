@@ -22,22 +22,14 @@
 
 package com.buuz135.industrial.proxy.network;
 
-import com.buuz135.industrial.IndustrialForegoing;
 import com.buuz135.industrial.item.infinity.item.ItemInfinityBackpack;
-import com.buuz135.industrial.module.ModuleTool;
-import com.buuz135.industrial.utils.IFAttachments;
-import com.buuz135.industrial.worlddata.BackpackDataManager;
 import com.hrznstudio.titanium.network.Message;
-import com.hrznstudio.titanium.network.locator.LocatorFactory;
-import com.hrznstudio.titanium.network.locator.instance.InventoryStackLocatorInstance;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
-
-import java.util.UUID;
 
 public class BackpackOpenMessage extends Message {
 
@@ -57,12 +49,6 @@ public class BackpackOpenMessage extends Message {
             ItemInfinityBackpack.findFirstBackpack(entity).ifPresent(target -> {
                 ItemStack stack = target.getFinder().getStackGetter().apply(entity, target.getSlot());
                 if (stack.getItem() instanceof ItemInfinityBackpack && entity instanceof ServerPlayer serverPlayer) {
-                    if (!stack.has(IFAttachments.INFINITY_BACKPACK_ID)) {
-                        UUID id = UUID.randomUUID();
-                        BackpackDataManager.getData(entity.level()).createBackPack(id);
-                        stack.set(IFAttachments.INFINITY_BACKPACK_ID, id.toString());
-                    }
-                    String id = stack.get(IFAttachments.INFINITY_BACKPACK_ID);
                     if (forceDisable) {
                         ItemInfinityBackpack.setPickUpMode(stack, 3);
                         entity.sendOverlayMessage(Component.translatable("tooltip.industrialforegoing.backpack.pickup_disabled").withStyle(ChatFormatting.RED));
@@ -83,10 +69,7 @@ public class BackpackOpenMessage extends Message {
                                 entity.sendOverlayMessage(Component.translatable("tooltip.industrialforegoing.backpack.pickup_disabled").withStyle(ChatFormatting.RED));
                         }
                     } else {
-                        ItemInfinityBackpack.sync(entity.level(), id, serverPlayer);
-                        IndustrialForegoing.NETWORK.sendTo(new BackpackOpenedMessage(target.getSlot(), target.getName()), serverPlayer);
-                        serverPlayer.openMenu(((ItemInfinityBackpack) ModuleTool.INFINITY_BACKPACK.get()), buffer ->
-                                LocatorFactory.writePacketBuffer(buffer, new InventoryStackLocatorInstance(target.getName(), target.getSlot())));
+                        ItemInfinityBackpack.open(serverPlayer, target.getName(), target.getSlot());
                         return;
                     }
                 }

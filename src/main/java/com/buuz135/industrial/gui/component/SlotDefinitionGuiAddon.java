@@ -77,7 +77,7 @@ public abstract class SlotDefinitionGuiAddon extends BasicButtonAddon {
 
     @Override
     public void drawForegroundLayer(GuiGraphicsExtractor guiGraphics, Screen screen, IAssetProvider provider, int guiX, int guiY, int mouseX, int mouseY, float partialTicks) {
-        if (isMouseOver(mouseX - guiX, mouseY - guiY)) {
+        if (isMouseOver(mouseX, mouseY)) { // takes the position on the screen and subtracts the corner of the GUI itself
             guiGraphics.pose().pushMatrix();
             AssetUtil.drawSelectingOverlay(guiGraphics, getPosX(), getPosY(), getPosX() + getXSize() - 1, getPosY() + getYSize() - 1);
             guiGraphics.pose().popMatrix();
@@ -89,11 +89,13 @@ public abstract class SlotDefinitionGuiAddon extends BasicButtonAddon {
         //Minecraft.getInstance().getSoundHandler().play(new SimpleSound(SoundEvents.UI_BUTTON_CLICK, SoundCategory.PLAYERS, 1f, 1f, Minecraft.getInstance().player.getPosition())); //getPosition
         Screen screen = Minecraft.getInstance().gui.screen();
         if (screen instanceof AbstractContainerScreen && ((AbstractContainerScreen) screen).getMenu() instanceof ILocatable) {
-            if (!isMouseOver(mouseX - ((AbstractContainerScreen<?>) screen).getLeftPos(), mouseY - ((AbstractContainerScreen<?>) screen).getTopPos()))
+            if (!isMouseOver(mouseX, mouseY))
                 return false;
+            String id = getItemStack().get(IFAttachments.INFINITY_BACKPACK_ID);
+            if (id == null) return true;
             ILocatable locatable = (ILocatable) ((AbstractContainerScreen) screen).getMenu();
             CompoundTag compoundNBT = new CompoundTag();
-            compoundNBT.putString("Id", getItemStack().get(IFAttachments.INFINITY_BACKPACK_ID));
+            compoundNBT.putString("Id", id);
             compoundNBT.putInt("Slot", slotId);
             // ItemInfinityBackpack reads the old numbering (0 = left, 1 = right, 2 = middle); 26.3 events use SDL numbers.
             compoundNBT.putInt("Button", button == InputConstants.MOUSE_BUTTON_LEFT ? 0 : button == InputConstants.MOUSE_BUTTON_RIGHT ? 1 : button);

@@ -23,14 +23,16 @@
 package com.buuz135.industrial.container;
 
 import com.buuz135.industrial.item.infinity.item.ItemInfinityBackpack;
+import com.buuz135.industrial.utils.IFAttachments;
 import com.buuz135.industrial.worlddata.BackpackDataManager;
 import com.hrznstudio.titanium.container.BasicAddonContainer;
 import com.hrznstudio.titanium.container.impl.DisableableSlot;
-import com.hrznstudio.titanium.network.locator.LocatorInstance;
+import com.hrznstudio.titanium.network.locator.PlayerInventoryFinder;
 import com.hrznstudio.titanium.network.locator.instance.InventoryStackLocatorInstance;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -38,45 +40,61 @@ import net.minecraft.world.item.ItemStack;
 public class BackpackContainer extends BasicAddonContainer {
 
     private final String id;
-    private LocatorInstance instance;
+    private final PlayerInventoryFinder.Target target;
 
-    public BackpackContainer(Object provider, LocatorInstance locatorInstance, ContainerLevelAccess worldPosCallable, Inventory playerInventory, int containerId, String id) {
-        super(provider, locatorInstance, worldPosCallable, playerInventory, containerId);
+    public BackpackContainer(Object provider, PlayerInventoryFinder.Target target, ContainerLevelAccess worldPosCallable, Inventory playerInventory, int containerId, String id) {
+        super(provider, new InventoryStackLocatorInstance(target.getName(), target.getSlot()), worldPosCallable, playerInventory, containerId);
         this.id = id;
-        this.instance = locatorInstance;
-        if (this.instance instanceof InventoryStackLocatorInstance stackLocatorInstance) {
+        this.target = target;
+        if (PlayerInventoryFinder.MAIN.equals(target.getName())) {
             for (Slot slot : this.slots) {
-                if (slot.getSlotIndex() == stackLocatorInstance.getInventorySlot() && slot instanceof DisableableSlot) {
-                    ItemStack dd = slot.getItem();
-                    ((DisableableSlot) slot).setIsDisabled(() -> true);
+                if (slot.getSlotIndex() == target.getSlot() && slot instanceof DisableableSlot disableableSlot) {
+                    disableableSlot.setIsDisabled(() -> true);
                 }
             }
-
         }
+    }
+
+    /**
+     * The backpack this menu was opened for, empty once it is no longer where it was.
+     */
+    public ItemStack getBackpack(Player player) {
+        ItemStack stack = target.getFinder().getStackGetter().apply(player, target.getSlot());
+        return stack.getItem() instanceof ItemInfinityBackpack && id.equals(stack.get(IFAttachments.INFINITY_BACKPACK_ID)) ? stack : ItemStack.EMPTY;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return !getBackpack(player).isEmpty() && super.stillValid(player);
+    }
+
+    @Override
+    public void clicked(int slotId, int dragType, ContainerInput clickTypeIn, Player player) {
+        // A number key or the off hand key takes the item out of that slot without asking the slot: the open backpack stays where it is
+        if (clickTypeIn == ContainerInput.SWAP && dragType >= 0 && dragType < player.getInventory().getContainerSize()) {
+            ItemStack backpack = getBackpack(player);
+            if (!backpack.isEmpty() && player.getInventory().getItem(dragType) == backpack) return;
+        }
+        super.clicked(slotId, dragType, clickTypeIn, player);
     }
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        ItemStack itemstack = ItemStack.EMPTY;
         Slot slot = slots.get(index);
-        if (slot != null && slot.hasItem()) {
+        if (player instanceof ServerPlayer serverPlayer && slot.hasItem()) {
             BackpackDataManager.BackpackItemHandler handler = BackpackDataManager.getData(player.level()).getBackpack(id);
-            ItemStack itemstack1 = slot.getItem();
-            itemstack = itemstack1.copy();
-            for (int pos = 0; pos < handler.getSlots(); pos++) {
-                if (!handler.getStackInSlot(pos).isEmpty() && handler.isItemValid(pos, itemstack1)) {
-                    ItemStack result = handler.insertItem(pos, itemstack1, false);
-                    slot.set(result);
-                    if (player instanceof ServerPlayer)
-                        ItemInfinityBackpack.sync(player.level(), id, (ServerPlayer) player);
-                    broadcastChanges();
-                    break;
-                    //return itemstack;
+            ItemStack stack = slot.getItem();
+            if (handler != null) {
+                for (int pos = 0; pos < handler.getSlots(); pos++) {
+                    if (!handler.getStackInSlot(pos).isEmpty() && handler.isItemValid(pos, stack)) {
+                        slot.set(handler.insertItem(pos, stack, false));
+                        ItemInfinityBackpack.sync(player.level(), id, serverPlayer);
+                        broadcastChanges();
+                        break;
+                    }
                 }
             }
         }
         return super.quickMoveStack(player, index);
     }
-
-
 }

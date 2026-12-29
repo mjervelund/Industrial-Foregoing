@@ -87,6 +87,15 @@ public class BackpackDataManager extends SavedData {
         setDirty();
     }
 
+    /**
+     * For an id this world has nothing stored for, e.g. when the server stopped after the player was saved and before this was.
+     */
+    public void createIfMissing(String id) {
+        if (this.itemHandlers.containsKey(id)) return;
+        this.itemHandlers.put(id, new BackpackItemHandler(this));
+        setDirty();
+    }
+
     public BackpackItemHandler getBackpack(String id) {
         return itemHandlers.get(id);
     }
@@ -190,12 +199,13 @@ public class BackpackDataManager extends SavedData {
             TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
             if (!isValid(index, resource)) return 0;
             SlotDefinition definition = definitionList.get(index);
-            int inserted = Math.max(0, Math.min(maxAmount - definition.amount, amount));
+            // long: an artifact tier slot holds up to Integer.MAX_VALUE
+            int inserted = (int) Math.max(0, Math.min((long) maxAmount - definition.amount, amount));
             if (definition.voidItems) inserted = amount; //Void
             if (inserted > 0) {
                 journals.get(index).updateSnapshots(transaction);
                 definition.stack = resource.toStack(1);
-                definition.amount = Math.min(definition.amount + inserted, maxAmount);
+                definition.amount = (int) Math.max(definition.amount, Math.min((long) definition.amount + inserted, maxAmount));
             }
             return inserted;
         }
