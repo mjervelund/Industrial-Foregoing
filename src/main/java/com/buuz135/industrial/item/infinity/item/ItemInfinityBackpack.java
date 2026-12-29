@@ -114,10 +114,6 @@ public class ItemInfinityBackpack extends ItemInfinity {
 
     public static int POWER_CONSUMPTION = 0;
     public static int FUEL_CONSUMPTION = 1;
-    /**
-     * The off hand in {@link Player#getSlot(int)}, which the main inventory finder reads
-     */
-    public static final int OFF_HAND_SLOT = 99;
 
 
     public ItemInfinityBackpack() {

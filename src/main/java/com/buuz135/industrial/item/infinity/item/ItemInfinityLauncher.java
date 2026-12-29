@@ -186,7 +186,7 @@ public class ItemInfinityLauncher extends ItemInfinity {
     @Override
     public void handleButtonMessage(int id, Player playerEntity, CompoundTag compound) {
         super.handleButtonMessage(id, playerEntity, compound);
-        ItemStack stack = playerEntity.getItemInHand(InteractionHand.MAIN_HAND);
+        ItemStack stack = getOpenTool(playerEntity);
         PlungerAction plungerAction = getPlungerAction(stack);
         if (id == 4) {
             setPlungerAction(stack, PlungerAction.getFromId(plungerAction.getId() + 1));
