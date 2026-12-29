@@ -22,6 +22,7 @@
 package com.buuz135.industrial.item.infinity;
 
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import com.buuz135.industrial.IndustrialForegoing;
 import com.buuz135.industrial.item.IFCustomItem;
 import com.buuz135.industrial.module.ModuleCore;
@@ -43,6 +44,7 @@ import com.hrznstudio.titanium.component.fluid.FluidTankComponent;
 import com.hrznstudio.titanium.container.BasicAddonContainer;
 import com.hrznstudio.titanium.itemstack.ItemStackHarnessRegistry;
 import com.hrznstudio.titanium.network.IButtonHandler;
+import com.hrznstudio.titanium.network.locator.ILocatable;
 import com.hrznstudio.titanium.network.locator.LocatorFactory;
 import com.hrznstudio.titanium.network.locator.PlayerInventoryFinder;
 import com.hrznstudio.titanium.network.locator.instance.HeldStackLocatorInstance;
@@ -96,6 +98,11 @@ import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 public class ItemInfinity extends IFCustomItem implements MenuProvider, IButtonHandler, IInfinityDrillScreenAddons, ISpecialCreativeTabItem, IScreenInfoProvider {
+
+    /**
+     * The off hand in {@link Player#getSlot(int)}, which the main inventory finder reads
+     */
+    public static final int OFF_HAND_SLOT = 99;
 
     private final int powerConsumption;
     private final int biofuelConsumption;
@@ -313,7 +320,11 @@ public class ItemInfinity extends IFCustomItem implements MenuProvider, IButtonH
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int menu, Inventory p_createMenu_2_, Player playerEntity) {
-        return new BasicAddonContainer(ItemStackHarnessRegistry.createItemStackHarness(playerEntity.getMainHandItem()), new HeldStackLocatorInstance(true), new ContainerLevelAccess() {
+        return createMenu(menu, playerEntity, InteractionHand.MAIN_HAND);
+    }
+
+    private static AbstractContainerMenu createMenu(int menu, Player playerEntity, InteractionHand hand) {
+        return new BasicAddonContainer(ItemStackHarnessRegistry.createItemStackHarness(playerEntity.getItemInHand(hand)), new HeldStackLocatorInstance(hand == InteractionHand.MAIN_HAND), new ContainerLevelAccess() {
             @Override
             public <T> Optional<T> evaluate(BiFunction<Level, BlockPos, T> p_221484_1_) {
                 return Optional.empty();
@@ -321,12 +332,20 @@ public class ItemInfinity extends IFCustomItem implements MenuProvider, IButtonH
         }, playerEntity.getInventory(), menu);
     }
 
+    /**
+     * The tool whose screen the player has open: in the hand it was opened from, not always the main one.
+     */
+    protected static ItemStack getOpenTool(Player player) {
+        boolean offHand = player.containerMenu instanceof ILocatable locatable && locatable.getLocatorInstance() instanceof HeldStackLocatorInstance held && !held.isMainHand();
+        return player.getItemInHand(offHand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+    }
+
     @Override
     public InteractionResult use(Level worldIn, Player player, InteractionHand handIn) {
         if (player.isCrouching()) {
             if (player instanceof ServerPlayer) {
-                IndustrialForegoing.NETWORK.sendTo(new BackpackOpenedMessage(player.getInventory().getSelectedSlot(), PlayerInventoryFinder.MAIN), ((ServerPlayer) player));
-                player.openMenu(this, buffer ->
+                IndustrialForegoing.NETWORK.sendTo(new BackpackOpenedMessage(handIn == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : OFF_HAND_SLOT, PlayerInventoryFinder.MAIN), ((ServerPlayer) player));
+                player.openMenu(new SimpleMenuProvider((menu, inventory, opener) -> createMenu(menu, opener, handIn), getDisplayName()), buffer ->
                         LocatorFactory.writePacketBuffer(buffer, new HeldStackLocatorInstance(handIn == InteractionHand.MAIN_HAND)));
             }
             return InteractionResult.SUCCESS.heldItemTransformedTo(player.getItemInHand(handIn));
@@ -340,8 +359,7 @@ public class ItemInfinity extends IFCustomItem implements MenuProvider, IButtonH
 
     @Override
     public void handleButtonMessage(int id, Player playerEntity, CompoundTag compound) {
-        ItemStack stack = playerEntity.getItemInHand(InteractionHand.MAIN_HAND);
-        if (!(stack.getItem() instanceof ItemInfinity)) stack = playerEntity.getItemInHand(InteractionHand.OFF_HAND);
+        ItemStack stack = getOpenTool(playerEntity);
         if (stack.getItem() instanceof ItemInfinity) {
             if (id == 1) {
                 InfinityTier prev = getSelectedTier(stack).getPrev(InfinityTier.getTierBraquet(getPowerFromStack(stack)).getLeft());

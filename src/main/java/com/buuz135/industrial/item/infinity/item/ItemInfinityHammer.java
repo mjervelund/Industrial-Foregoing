@@ -291,7 +291,7 @@ public class ItemInfinityHammer extends ItemInfinity {
     @Override
     public void handleButtonMessage(int id, Player playerEntity, CompoundTag compound) {
         super.handleButtonMessage(id, playerEntity, compound);
-        ItemStack stack = playerEntity.getItemInHand(InteractionHand.MAIN_HAND);
+        ItemStack stack = getOpenTool(playerEntity);
         int currentBeheading = getCurrentBeheading(stack);
         int maxBeheading = getMaxBeheading(stack);
         if (id == 5 && currentBeheading > 0) {
