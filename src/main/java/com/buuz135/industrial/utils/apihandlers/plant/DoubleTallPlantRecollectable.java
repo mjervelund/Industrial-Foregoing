@@ -31,6 +31,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CactusBlock;
+import net.minecraft.world.level.block.CactusFlowerBlock;
 import net.minecraft.world.level.block.SugarCaneBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -45,13 +46,21 @@ public class DoubleTallPlantRecollectable extends PlantRecollectable {
 
     @Override
     public boolean canBeHarvested(Level world, BlockPos pos, BlockState blockState) {
-        return (blockState.getBlock() instanceof CactusBlock && world.getBlockState(pos.above()).getBlock() instanceof CactusBlock)
+        return (blockState.getBlock() instanceof CactusBlock && (world.getBlockState(pos.above()).getBlock() instanceof CactusBlock || findFlower(world, pos) != null))
                 || (blockState.getBlock() instanceof SugarCaneBlock && world.getBlockState(pos.above()).getBlock() instanceof SugarCaneBlock);
     }
 
     @Override
     public List<ItemStack> doHarvestOperation(Level world, BlockPos pos, BlockState blockState) {
         NonNullList<ItemStack> stacks = NonNullList.create();
+        // A cactus with a flower on top never grows again. The flower is a harvest of its own: machines only make sure that
+        // one output slot is free, so a harvest must not give two kinds of items. The cactus follows with the next one.
+        BlockPos flower = blockState.getBlock() instanceof CactusBlock ? findFlower(world, pos) : null;
+        if (flower != null) {
+            stacks.addAll(BlockUtils.getBlockDrops(world, flower));
+            world.setBlockAndUpdate(flower, Blocks.AIR.defaultBlockState());
+            return stacks;
+        }
         harvestBlock(stacks, world, pos.relative(Direction.UP, 2));
         harvestBlock(stacks, world, pos.relative(Direction.UP, 1));
         return stacks;
@@ -60,6 +69,17 @@ public class DoubleTallPlantRecollectable extends PlantRecollectable {
     @Override
     public boolean shouldCheckNextPlant(Level world, BlockPos pos, BlockState blockState) {
         return true;
+    }
+
+    /**
+     * The flower on top of the cactus that stands at {@code pos}, or null.
+     */
+    private static BlockPos findFlower(Level world, BlockPos pos) {
+        BlockPos top = pos.above();
+        while (world.getBlockState(top).getBlock() instanceof CactusBlock) {
+            top = top.above();
+        }
+        return world.getBlockState(top).getBlock() instanceof CactusFlowerBlock ? top : null;
     }
 
     private void harvestBlock(NonNullList<ItemStack> stacks, Level world, BlockPos pos) {
